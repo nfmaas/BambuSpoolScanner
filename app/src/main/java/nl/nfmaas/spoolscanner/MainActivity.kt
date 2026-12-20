@@ -26,6 +26,7 @@ import kotlin.concurrent.thread
 class MainActivity : AppCompatActivity(), NfcAdapter.ReaderCallback {
 
     private var nfc: NfcAdapter? = null
+    private val busy = java.util.concurrent.atomic.AtomicBoolean(false)
     private lateinit var db: ColorDb
     private lateinit var status: TextView
     private lateinit var result: LinearLayout
@@ -89,7 +90,7 @@ class MainActivity : AppCompatActivity(), NfcAdapter.ReaderCallback {
                 a.enableReaderMode(
                     this, this,
                     NfcAdapter.FLAG_READER_NFC_A or NfcAdapter.FLAG_READER_SKIP_NDEF_CHECK,
-                    Bundle().apply { putInt(NfcAdapter.EXTRA_READER_PRESENCE_CHECK_DELAY, 500) }
+                    Bundle().apply { putInt(NfcAdapter.EXTRA_READER_PRESENCE_CHECK_DELAY, 5000) }
                 )
             }
         }
@@ -118,6 +119,12 @@ class MainActivity : AppCompatActivity(), NfcAdapter.ReaderCallback {
 
     // Draait op een NFC-thread
     override fun onTagDiscovered(tag: Tag) {
+        // Nooit twee keer tegelijk dezelfde tag lezen (bijv. app geopend door scan + leesmodus)
+        if (!busy.compareAndSet(false, true)) return
+        try { readTag(tag) } finally { busy.set(false) }
+    }
+
+    private fun readTag(tag: Tag) {
         runOnUiThread { status.text = "Bezig met lezen… houd de telefoon stil." }
         try {
             val data = BambuTag.read(tag)
@@ -130,7 +137,11 @@ class MainActivity : AppCompatActivity(), NfcAdapter.ReaderCallback {
         } catch (e: TagReadException) {
             runOnUiThread { status.text = e.message }
         } catch (e: Exception) {
-            runOnUiThread { status.text = "Lezen mislukt: ${e.message ?: e.javaClass.simpleName}" }
+            val where = e.stackTrace.firstOrNull { it.className.startsWith("nl.nfmaas") }
+            runOnUiThread {
+                status.text = "Lezen mislukt: ${e.message ?: e.javaClass.simpleName}" +
+                        (where?.let { "\n(${it.fileName}:${it.lineNumber})" } ?: "")
+            }
         }
     }
 
@@ -207,6 +218,10 @@ class MainActivity : AppCompatActivity(), NfcAdapter.ReaderCallback {
         card.addView(text(
             "Herkend via ${m.how}  ·  ${s.materialId} ${s.variantId}  ·  UID ${s.uid}", 11f, color = muted
         ).apply { setPadding(0, dp(12), 0, 0) })
+        val probs = BambuTag.lastProblems
+        if (probs.isNotEmpty()) card.addView(text(
+            "Leesmeldingen: " + probs.take(8).joinToString("; "), 11f, color = muted
+        ).apply { setPadding(0, dp(6), 0, 0) })
         result.addView(card)
     }
 

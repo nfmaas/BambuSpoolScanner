@@ -63,6 +63,13 @@ object BambuTag {
         return (0 until 16).map { out.copyOfRange(it * 6, it * 6 + 6) }
     }
 
+    /** Meldingen van de laatste scan (voor foutzoeken). */
+    var lastProblems: List<String> = emptyList()
+        private set
+
+    private fun auth(mfc: MifareClassic, sector: Int, key: ByteArray): Boolean =
+        try { mfc.authenticateSectorWithKeyA(sector, key) } catch (e: IOException) { false }
+
     fun read(tag: Tag): SpoolData {
         val mfc = MifareClassic.get(tag)
             ?: throw TagReadException(
@@ -71,24 +78,44 @@ object BambuTag {
         val uid = tag.id
         val keys = deriveKeys(uid)
         val blocks = HashMap<Int, ByteArray>()
+        val problems = mutableListOf<String>()
         try {
             mfc.connect()
-            mfc.timeout = 2000
+            mfc.timeout = 3000
             for (sector in 0..4) {
-                val ok = mfc.authenticateSectorWithKeyA(sector, keys[sector])
-                if (!ok) {
+                if (!auth(mfc, sector, keys[sector])) {
                     if (sector == 0) throw TagReadException(
                         "Deze tag laat zich niet openen met de Bambu-sleutels. Is het een Bambu Lab-spoel?"
-                    ) else continue
+                    )
+                    problems += "sector $sector: inloggen mislukt"
+                    continue
                 }
                 val first = mfc.sectorToBlock(sector)
-                for (i in 0 until 3) blocks[first + i] = mfc.readBlock(first + i)
+                for (i in 0 until 3) {
+                    val blk = first + i
+                    var data: ByteArray? = null
+                    // Sommige telefoons geven af en toe een kort/fout antwoord: opnieuw inloggen en nog eens proberen
+                    for (attempt in 0 until 3) {
+                        val r = try { mfc.readBlock(blk) } catch (e: IOException) { null }
+                        if (r != null && r.size >= 16) { data = r.copyOf(16); break }
+                        problems += "blok $blk poging ${attempt + 1}: " +
+                                (r?.joinToString("") { "%02X".format(it) }?.let { "${r.size} bytes ($it)" } ?: "geen antwoord")
+                        if (!mfc.isConnected) try { mfc.connect() } catch (_: IOException) {}
+                        auth(mfc, sector, keys[sector])
+                    }
+                    if (data != null) blocks[blk] = data
+                }
             }
         } catch (e: IOException) {
             throw TagReadException("Verbinding met de tag verbroken. Houd de telefoon stil tegen de spoel en probeer opnieuw.")
         } finally {
             try { mfc.close() } catch (_: IOException) {}
         }
+        lastProblems = problems
+        if (blocks[1] == null && blocks[4] == null && blocks[5] == null) throw TagReadException(
+            "De tag gaf geen bruikbare gegevens terug. Houd de telefoon stil tegen de spoel en probeer opnieuw.\n\n" +
+                    "Details: " + problems.take(6).joinToString("; ")
+        )
         return parse(uid, blocks)
     }
 
