@@ -42,9 +42,9 @@ Download the latest `filaments_color_codes.json` from the
 and run `python3 tools/update_colors.py path/to/filaments_color_codes.json`.
 
 ## Building / releasing
-Every push to `main` builds an APK (tab **Actions**). Pushing a tag like `v1.3` also publishes a
+Every push to `main` builds an APK (tab **Actions**). When `versionName` in `app/build.gradle.kts`
+is new (also bump `versionCode`), the build automatically publishes a
 [Release](https://github.com/nfmaas/BambuSpoolScanner/releases) with `Spoelscanner.apk`.
-Bump `versionCode`/`versionName` in `app/build.gradle.kts` first.
 
 ---
 
