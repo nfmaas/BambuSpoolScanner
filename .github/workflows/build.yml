@@ -3,7 +3,11 @@ name: Build APK
 on:
   push:
     branches: [ main ]
+    tags: [ 'v*' ]          # een tag zoals v1.2 maakt een openbare Release met de APK
   workflow_dispatch:        # handmatig starten via het tabblad Actions
+
+permissions:
+  contents: write           # nodig om een Release aan te maken
 
 jobs:
   build:
@@ -23,11 +27,24 @@ jobs:
           gradle-version: "8.9"
 
       # De Android SDK staat al op de ubuntu-runner van GitHub
-      - name: Build debug-APK
-        run: gradle assembleDebug --no-daemon
+      - name: Build APK
+        run: |
+          gradle assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk Spoelscanner.apk
 
-      - name: APK uploaden
+      - name: APK uploaden (Actions-artifact)
         uses: actions/upload-artifact@v4
         with:
           name: BambuSpoolScanner-apk
-          path: app/build/outputs/apk/debug/*.apk
+          path: Spoelscanner.apk
+
+      - name: Release maken (alleen bij een versie-tag)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" Spoelscanner.apk \
+            --title "Spoelscanner $GITHUB_REF_NAME" \
+            --notes "Download **Spoelscanner.apk** below and open it on your Android phone (allow installing from unknown sources). See the README for details and phone compatibility.
+
+          Download **Spoelscanner.apk** hieronder en open hem op je Android-telefoon (installeren uit onbekende bronnen toestaan). Zie de README voor uitleg en welke telefoons werken."
