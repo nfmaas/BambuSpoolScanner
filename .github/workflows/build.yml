@@ -30,8 +30,16 @@ jobs:
       # Ondertekenen met de geheime sleutel uit GitHub Secrets (staat niet in de repo)
       - name: Sleutel klaarzetten
         if: env.HAS_KEY == 'true'
+        env:
+          KEY_B64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
         run: |
-          echo "${{ secrets.SIGNING_KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/release.keystore"
+          # spaties/regeleinden die bij plakken meekomen eruit halen
+          CLEAN=$(printf '%s' "$KEY_B64" | tr -d ' \r\n\t"')
+          echo "Lengte secret na opschonen: ${#CLEAN} tekens (verwacht: 5832)"
+          if ! printf '%s' "$CLEAN" | base64 -d > "$RUNNER_TEMP/release.keystore" 2>/dev/null; then
+            echo "::error::SIGNING_KEYSTORE_BASE64 is geen geldige base64. Plak de volledige inhoud van SIGNING_KEYSTORE_BASE64.txt opnieuw."
+            exit 1
+          fi
           echo "SIGNING_KEYSTORE=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
 
       # De Android SDK staat al op de ubuntu-runner van GitHub
