@@ -10,7 +10,7 @@ droogadvies, gewicht, diameter en productiedatum. Gescande spoelen komen in een 
 
 ## Gebruik
 Open de app en houd de achterkant van je telefoon tegen de zijkant van de spoel, bij de chip.
-De app opent ook vanzelf als je een spoel scant terwijl hij dicht is.
+De app gebruikt NFC alleen zolang hij open op je scherm staat; andere NFC-apps worden niet gestoord.
 
 ## Hoe het werkt
 - Bambu-tags zijn MIFARE Classic 1K. De sectorsleutels worden met HKDF-SHA256 afgeleid uit de UID

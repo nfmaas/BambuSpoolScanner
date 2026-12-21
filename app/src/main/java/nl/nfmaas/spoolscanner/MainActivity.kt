@@ -73,7 +73,6 @@ class MainActivity : AppCompatActivity(), NfcAdapter.ReaderCallback {
 
         setContentView(ScrollView(this).apply { addView(root) })
         renderHistory()
-        handleIntent(intent)
     }
 
     override fun onResume() {
@@ -99,22 +98,6 @@ class MainActivity : AppCompatActivity(), NfcAdapter.ReaderCallback {
     override fun onPause() {
         super.onPause()
         nfc?.disableReaderMode(this)
-    }
-
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        handleIntent(intent)
-    }
-
-    private fun handleIntent(intent: Intent?) {
-        if (intent?.action != NfcAdapter.ACTION_TECH_DISCOVERED) return
-        val tag: Tag? = if (Build.VERSION.SDK_INT >= 33) {
-            intent.getParcelableExtra(NfcAdapter.EXTRA_TAG, Tag::class.java)
-        } else {
-            @Suppress("DEPRECATION")
-            intent.getParcelableExtra<Tag>(NfcAdapter.EXTRA_TAG)
-        }
-        tag?.let { thread { onTagDiscovered(it) } }
     }
 
     // Draait op een NFC-thread
