@@ -11,6 +11,8 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      HAS_KEY: ${{ secrets.SIGNING_KEYSTORE_BASE64 != '' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -25,9 +27,29 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      # De Android SDK staat al op de ubuntu-runner van GitHub
-      - name: Build APK
+      # Ondertekenen met de geheime sleutel uit GitHub Secrets (staat niet in de repo)
+      - name: Sleutel klaarzetten
+        if: env.HAS_KEY == 'true'
         run: |
+          echo "${{ secrets.SIGNING_KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/release.keystore"
+          echo "SIGNING_KEYSTORE=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
+
+      # De Android SDK staat al op de ubuntu-runner van GitHub
+      - name: Build ondertekende release-APK
+        if: env.HAS_KEY == 'true'
+        env:
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: |
+          gradle assembleRelease --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk Spoelscanner.apk
+          rm -f "$SIGNING_KEYSTORE"
+
+      - name: Build test-APK (geen sleutel ingesteld)
+        if: env.HAS_KEY != 'true'
+        run: |
+          echo "::warning::Geen SIGNING_KEYSTORE_BASE64-secret gevonden: alleen een test-APK, geen Release."
           gradle assembleDebug --no-daemon
           cp app/build/outputs/apk/debug/app-debug.apk Spoelscanner.apk
 
@@ -38,8 +60,9 @@ jobs:
           path: Spoelscanner.apk
 
       # Nieuwe versionName in app/build.gradle.kts? Dan wordt automatisch een openbare Release gemaakt.
+      # Alleen met de geheime sleutel, zodat Releases altijd met dezelfde sleutel ondertekend zijn.
       - name: Release maken (bij een nieuwe versie)
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && env.HAS_KEY == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -54,4 +77,8 @@ jobs:
             --title "Spoelscanner $TAG" \
             --notes "Download **Spoelscanner.apk** below and open it on your Android phone (allow installing from unknown sources). See the README for details and phone compatibility.
 
-          Download **Spoelscanner.apk** hieronder en open hem op je Android-telefoon (installeren uit onbekende bronnen toestaan). Zie de README voor uitleg en welke telefoons werken."
+          **Upgrading from v1.2 or older:** uninstall the old app first (it was signed with a different key).
+
+          Download **Spoelscanner.apk** hieronder en open hem op je Android-telefoon (installeren uit onbekende bronnen toestaan). Zie de README voor uitleg en welke telefoons werken.
+
+          **Van v1.2 of ouder:** verwijder eerst de oude app (die was met een andere sleutel ondertekend)."

@@ -11,23 +11,28 @@ android {
         applicationId = "nl.nfmaas.spoolscanner"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "1.2"
+        versionCode = 4
+        versionName = "1.3"
     }
 
-    // Vaste sleutel, zodat elke GitHub-build over de vorige heen installeert.
+    // Release-ondertekening: de sleutel staat NIET in de repo, maar komt uit GitHub Secrets
+    // (de workflow zet hem klaar en geeft het pad + wachtwoorden door via omgevingsvariabelen).
+    val keystorePath = System.getenv("SIGNING_KEYSTORE")
     signingConfigs {
-        getByName("debug") {
-            storeFile = file("spool-debug.keystore")
-            storePassword = "android"
-            keyAlias = "androiddebugkey"
-            keyPassword = "android"
+        if (keystorePath != null) {
+            create("release") {
+                storeFile = file(keystorePath)
+                storePassword = System.getenv("SIGNING_STORE_PASSWORD")
+                keyAlias = System.getenv("SIGNING_KEY_ALIAS")
+                keyPassword = System.getenv("SIGNING_KEY_PASSWORD")
+            }
         }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
+            if (keystorePath != null) signingConfig = signingConfigs.getByName("release")
         }
     }
 
