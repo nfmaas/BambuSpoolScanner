@@ -61,6 +61,11 @@ class MainActivity : AppCompatActivity(), NfcAdapter.ReaderCallback {
         }
         root.addView(nfcButton)
 
+        root.addView(Button(this).apply {
+            text = "Tag beschrijven (tekst/URL) →"
+            setOnClickListener { startActivity(Intent(this@MainActivity, WriteActivity::class.java)) }
+        })
+
         result = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE

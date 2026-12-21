@@ -20,6 +20,19 @@ De app gebruikt NFC alleen zolang hij open op je scherm staat; andere NFC-apps w
   Lukt dat niet, dan wordt op hexkleur gezocht.
 - De app leest alleen; hij schrijft niets naar de tag.
 
+## Tag beschrijven (tekst/URL)
+Via de knop **Tag beschrijven** kun je een **lege** spoeltag herschrijven naar een gewone
+NFC-tag met je eigen tekst en/of een URL (NDEF). Elke telefoon kan die daarna lezen.
+
+Let op:
+- Dit **wist** de oorspronkelijke, door Bambu gesigneerde gegevens. Namaken kan niet (de
+  handtekening is RSA-2048, sleutel alleen bij Bambu), dus dit is **onomkeerbaar** voor
+  AMS-gebruik: de spoel wordt daarna niet meer als Bambu-filament herkend. Bedoeld om lege
+  spoelen te hergebruiken als eigen label.
+- Het werkt alleen op een lege of al-ontgrendelde tag. Zet Bambu de datablokken nog op
+  alleen-lezen, dan meldt de app per sector dat de toegangsbits niet te wijzigen zijn.
+- Samen passen tekst + URL in ± 700 tekens (MIFARE Classic 1K).
+
 ## Beperking
 Niet elke telefoon kan MIFARE Classic lezen. Telefoons met een NXP NFC-chip meestal wel, veel andere niet.
 De app meldt het als jouw telefoon het niet kan.
